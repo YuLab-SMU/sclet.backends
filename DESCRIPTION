@@ -1,0 +1,40 @@
+Package: sclet.backends
+Title: Python Environments for sclet
+Version: 1.3.0.001
+Authors@R: c(
+    person(given = "Guangchuang", family = "Yu", email = "guangchuangyu@gmail.com", role  = c("aut", "cre"), comment = c(ORCID = "0000-0002-6485-8781"))
+    )
+Description: The Python-environment layer of the sclet single-cell toolkit:
+    the eight basilisk environments, their pinned specifications, the lazy
+    build logic and the runner that executes Python callbacks inside them.
+    Split out of 'sclet' so that installing the toolkit does not install the
+    Python stack; with this package absent 'sclet' still normalises, records,
+    reads and reports its own analyses, and the Python-backed functions say
+    which package to install.
+License: Artistic-2.0
+Encoding: UTF-8
+Imports:
+    sclet,
+    basilisk,
+    cli,
+    digest,
+    Matrix,
+    methods,
+    S4Vectors,
+    SingleCellExperiment,
+    SummarizedExperiment
+Suggests:
+    jsonlite,
+    reticulate,
+    testthat (>= 3.0.0),
+    withr,
+    scuttle,
+    SpatialExperiment,
+    aisdk,
+    celda,
+    celldex,
+    decontX,
+    yulab.utils
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
