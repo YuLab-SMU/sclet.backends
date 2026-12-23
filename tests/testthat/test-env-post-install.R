@@ -1,7 +1,3 @@
-# This file exercises the builder itself (setupBasiliskEnv is mocked below), so
-# it opts out of the suite-wide refusal that stops a stray real build.
-Sys.setenv(SCLET_ALLOW_TEST_BUILD = "1")
-
 # Some requirements cannot be installed in the same pip call as the rest of an
 # environment (celloracle -> velocyto: an sdist that imports numpy at build time
 # without declaring it). They are installed in a second step, without build
@@ -50,6 +46,9 @@ test_that("a failing post-install step stops with the tail of pip's output", {
 })
 
 test_that("the lazy build runs the post-install step after the base environment, and only then", {
+    # This test exercises the builder itself (setupBasiliskEnv is mocked below),
+    # so it opts out of the suite-wide refusal that stops a stray real build.
+    withr::local_envvar(SCLET_ALLOW_TEST_BUILD = "1")
     calls <- character()
     reg <- function() {
         env <- basilisk::BasiliskEnvironment("sclet_fake_env", "sclet", packages = "python=3.10")

@@ -40,7 +40,7 @@ test_that("auto resolves against the environment, not the driver", {
     withr::local_options(sclet.python.device = NULL)
     expect_identical(
         sclet:::sclet_ai_device("auto"),
-        if (sclet_gpu_available()) "cuda" else "cpu"
+        if (sclet_gpu_scan()$usable) "cuda" else "cpu"
     )
 })
 
@@ -79,7 +79,7 @@ test_that("a cuda request without a usable environment is a typed error", {
     # must refuse rather than fall back to CPU, because a silent fallback hides
     # a request the user made deliberately.
     withr::local_envvar(SCLET_ENV_ROOT = tempfile())
-    expect_false(sclet_gpu_available())
+    expect_false(sclet_env_gpu_available("sclet_gpu_env"))
     expect_identical(sclet:::sclet_ai_device("auto"), "cpu")
     # "cuda" is still honoured as a request, and the integration path turns it
     # into the typed error -- asserted here on the predicate the path uses.

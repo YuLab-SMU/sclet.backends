@@ -1,14 +1,18 @@
-# The bridge to sclet's internal state contract.
+# The bridge to sclet's internal helpers.
 #
-# `sclet` exports one hatch, `sclet_internals()`, holding the helpers the
-# satellite packages need as a named list (state, records, progress, the error
-# constructor, `%||%`). Bind those names into this package's namespace so the
-# moved code keeps calling them unqualified. A missing name fails loudly at
-# load time, which is the failure you want.
+# `sclet_internals()` hands over 263 names, but this package only calls four of
+# them unqualified. Binding all 263 would shadow this package's own functions
+# with same-named core functions at load time, so bind exactly the four needed.
+# A missing name fails loudly at load time, which is the failure you want.
 
+..needed <- c("%||%", "sclet_error", "sclet_progress", "sclet_progress_start")
 ..sclet <- sclet::sclet_internals()
-..sclet_names <- names(..sclet)
-for (..n in ..sclet_names) {
+..missing <- setdiff(..needed, names(..sclet))
+if (length(..missing)) {
+    stop("sclet.backends: sclet_internals() is missing required helper(s): ",
+        paste(..missing, collapse = ", "), call. = FALSE)
+}
+for (..n in ..needed) {
     assign(..n, ..sclet[[..n]])
 }
-rm(..sclet, ..sclet_names, ..n)
+rm(..sclet, ..needed, ..missing, ..n)

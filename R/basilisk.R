@@ -1,5 +1,3 @@
-#' @importFrom basilisk BasiliskEnvironment
-#' @importFrom digest digest
 # SCENIC (pySCENIC) environment.
 #
 # pySCENIC 0.12.1 has known incompatibilities with newer transitive
@@ -428,12 +426,16 @@ sclet_env_gpu_available <- function(envname) {
     if (!dir.exists(path) || !file.exists(sclet_env_marker_path(path))) {
         return(FALSE)
     }
-    if (!is.null(.sclet_env_gpu_cache[[envname]])) {
-        return(.sclet_env_gpu_cache[[envname]])
+    # The root can move between calls (SCLET_ENV_ROOT), so keying on the env
+    # name alone returns a stale verdict for the new root. Key on the resolved
+    # path as well.
+    key <- paste(envname, path, sep = "\r")
+    if (!is.null(.sclet_env_gpu_cache[[key]])) {
+        return(.sclet_env_gpu_cache[[key]])
     }
     python <- sclet_env_python(path)
-    if (!file.exists(python)) {
-        .sclet_env_gpu_cache[[envname]] <- FALSE
+    if (!utils::file_test("-f", python)) {
+        .sclet_env_gpu_cache[[key]] <- FALSE
         return(FALSE)
     }
     script <- tempfile(fileext = ".py")
@@ -446,10 +448,12 @@ sclet_env_gpu_available <- function(envname) {
         "except Exception:",
         "    sys.exit(1)"
     ), script)
-    status <- suppressWarnings(system2(python, script, stdout = FALSE, stderr = FALSE,
+    # system2() shQuote()s `command` itself; only args and env values need it.
+    status <- suppressWarnings(system2(python, shQuote(script),
+        stdout = FALSE, stderr = FALSE,
         env = sclet_env_clean_vars(path), timeout = 120))
     answer <- identical(as.integer(status), 0L)
-    .sclet_env_gpu_cache[[envname]] <- answer
+    .sclet_env_gpu_cache[[key]] <- answer
     answer
 }
 
@@ -471,43 +475,11 @@ sclet_gpu_env_for <- function(envname) {
     NULL
 }
 
-#' Whether the GPU environment can actually see a device
-#'
-#' Cheap and offline: it reads the environment directory, and only runs the
-#' interpreter when that directory exists. Building nothing.
-#'
-#' @return Logical. `TRUE` only when `sclet_gpu_env` exists and its torch
-#'   reports at least one CUDA device.
-#' @noRd
-sclet_gpu_available <- function() {
-    path <- sclet_env_path("sclet_gpu_env")
-    if (!dir.exists(path)) {
-        return(FALSE)
-    }
-    python <- sclet_env_python(path)
-    if (!file.exists(python)) {
-        return(FALSE)
-    }
-    script <- tempfile(fileext = ".py")
-    on.exit(unlink(script), add = TRUE)
-    writeLines(c(
-        "import sys",
-        "try:",
-        "    import torch",
-        "    sys.exit(0 if torch.cuda.is_available() and torch.cuda.device_count() else 1)",
-        "except Exception:",
-        "    sys.exit(1)"
-    ), script)
-    status <- system2(python, shQuote(script), stdout = NULL, stderr = NULL,
-        env = sclet_env_clean_vars())
-    identical(as.integer(status), 0L)
-}
-
 sclet_gpu_status <- function() {
     path <- sclet_env_path("sclet_gpu_env")
     out <- list(
         env_exists = dir.exists(path),
-        python = if (dir.exists(path)) sclet_env_python(path) else NA_character_,
+        python = NA_character_,
         torch = NA_character_,
         cuda = FALSE,
         device_count = 0L,
@@ -527,6 +499,13 @@ sclet_gpu_status <- function() {
     if (!out$env_exists) {
         return(attach_scan(out))
     }
+    python <- sclet_env_python(path)
+    # sclet_env_python() falls back to the env directory when there is no
+    # interpreter; file.exists() is TRUE for a directory, so test for a file.
+    if (!utils::file_test("-f", python)) {
+        return(attach_scan(out))
+    }
+    out$python <- python
     script <- tempfile(fileext = ".py")
     on.exit(unlink(script), add = TRUE)
     writeLines(c(
@@ -569,10 +548,11 @@ sclet_env_clean_vars <- function(path = NULL) {
         character()
     } else {
         cache <- file.path(path, ".cache")
-        c(paste0("TORCHINDUCTOR_CACHE_DIR=", cache),
-            paste0("TRITON_CACHE_DIR=", cache),
-            paste0("TORCH_HOME=", cache),
-            paste0("XDG_CACHE_HOME=", cache))
+        # system2() pastes env values into a shell command line unquoted.
+        c(paste0("TORCHINDUCTOR_CACHE_DIR=", shQuote(cache)),
+            paste0("TRITON_CACHE_DIR=", shQuote(cache)),
+            paste0("TORCH_HOME=", shQuote(cache)),
+            paste0("XDG_CACHE_HOME=", shQuote(cache)))
     }
     c("LD_LIBRARY_PATH=", "PYTHONHOME=", "PYTHONPATH=", caches)
 }

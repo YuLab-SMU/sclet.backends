@@ -19,5 +19,9 @@ NULL
 }
 
 .onUnload <- function(libpath) {
-    sclet::sclet_backend_register(NULL)
+    # NULL values are deletions, not a global clear: loading another satellite
+    # must not break its hooks when this package is unloaded.
+    hooks <- c("run", "env_path", "gpu_env_for", "gpu_status", "env_device",
+        "gpu_scan", "env_check", "env_clean_vars", "env_entry", "env_python")
+    sclet::sclet_backend_register(stats::setNames(rep(list(NULL), length(hooks)), hooks))
 }
